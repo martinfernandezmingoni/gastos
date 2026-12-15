@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mis gastos</title>
+<meta name="claude:search" content="Lista de gastos personal en pesos. Se cargan gastos con descripción, monto y categoría, se ve el total del mes y el desglose por categoría. Los datos se guardan en el navegador. Parecido a un tracker de gastos o planilla de presupuesto.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+  /* 1. COLORES: se definen una vez como variables y se usan en todo el CSS */
+  :root {
+    --bg: #f1f4f7; --surface: #ffffff; --ink: #14232b; --muted: #5d6e78;
+    --line: #dbe2e8; --accent: #1f5fbf; --accent-ink: #ffffff; --danger: #b8322f;
+    color-scheme: light;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f171c; --surface: #17232a; --ink: #e8eef2; --muted: #93a4ae;
+      --line: #2a3a43; --accent: #6aa3ff; --accent-ink: #0b1420; --danger: #ff8a85;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f171c; --surface: #17232a; --ink: #e8eef2; --muted: #93a4ae;
+    --line: #2a3a43; --accent: #6aa3ff; --accent-ink: #0b1420; --danger: #ff8a85;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Figtree", system-ui, sans-serif; line-height: 1.45;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+
+  /* 2. EL TOTAL: lo más importante de la pantalla, por eso es lo más grande */
+  .total { padding: 8px 0 20px; }
+  .total small { color: var(--muted); font-size: 0.95rem; }
+  .total strong { display: block; font-size: 2.8rem; font-weight: 800; letter-spacing: -0.02em; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .field { margin-bottom: 12px; flex: 1; min-width: 0; }
+  button.add {
+    width: 100%; font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-ink);
+    border: 0; border-radius: 10px; padding: 13px; cursor: pointer;
+  }
+  .error { color: var(--danger); font-size: 0.9rem; min-height: 1.2em; margin: 0 0 8px; }
+
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .cats { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 0.9rem; }
+  .chip b { font-weight: 600; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  li:first-child { border-top: 0; }
+  .info { flex: 1; min-width: 0; }
+  .info span { display: block; overflow-wrap: anywhere; }
+  .info small { color: var(--muted); }
+  .amount { font-weight: 600; white-space: nowrap; }
+  button.del {
+    background: none; border: 0; color: var(--danger); font: inherit; font-size: 0.9rem;
+    cursor: pointer; padding: 8px;
+  }
+  .empty { color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="total">
+    <small>Total gastado</small>
+    <strong id="total">$ 0</strong>
+  </div>
+
+  <!-- 3. FORMULARIO: el usuario carga un gasto -->
+  <div class="panel">
+    <div class="field">
+      <label for="desc">¿En qué gastaste?</label>
+      <input id="desc" type="text" placeholder="Ej: supermercado" maxlength="60">
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="monto">Monto ($)</label>
+        <input id="monto" type="number" inputmode="decimal" min="0" placeholder="0">
+      </div>
+      <div class="field">
+        <label for="cat">Categoría</label>
+        <select id="cat">
+          <option>Delivery</option><option>Nafta</option><option>Juntada</option>
+          <option>Boludeces</option><option>Servicios</option><option>Otros</option>
+        </select>
+      </div>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+    <button class="add" id="agregar">Agregar gasto</button>
+  </div>
+
+  <div class="panel" id="resumen" hidden>
+    <h2>Por categoría</h2>
+    <div class="cats" id="cats"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Mis gastos</h2>
+    <ul id="lista"></ul>
+  </div>
+</main>
+
+<script>
+  // 4. DATOS: una lista (array) de objetos. Cada gasto es { id, desc, monto, cat }
+  let gastos = [];
+
+  // Guardar y cargar del navegador. try/catch porque a veces el navegador no lo permite.
+  function guardar() {
+    try { localStorage.setItem("gastos", JSON.stringify(gastos)); } catch (e) {}
+  }
+  function cargar() {
+    try {
+      const datos = JSON.parse(localStorage.getItem("gastos"));
+      if (Array.isArray(datos)) gastos = datos;
+    } catch (e) {}
+  }
+
+  // Formatea números como pesos argentinos: 12500 -> $ 12.500
+  const pesos = n => "$ " + n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+
+  // Evita que texto escrito por el usuario se interprete como HTML
+  const limpiar = t => t.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // 5. DIBUJAR: toma los datos y arma lo que se ve en pantalla
+  function dibujar() {
+    const total = gastos.reduce((suma, g) => suma + g.monto, 0);
+    document.getElementById("total").textContent = pesos(total);
+
+    // Totales por categoría
+    const porCat = {};
+    gastos.forEach(g => { porCat[g.cat] = (porCat[g.cat] || 0) + g.monto; });
+    document.getElementById("resumen").hidden = gastos.length === 0;
+    document.getElementById("cats").innerHTML = Object.entries(porCat)
+      .sort((a, b) => b[1] - a[1])
+      .map(([c, m]) => `<span class="chip">${limpiar(c)} <b>${pesos(m)}</b></span>`).join("");
+
+    // Lista de gastos, el más nuevo arriba
+    const lista = document.getElementById("lista");
+    if (gastos.length === 0) {
+      lista.innerHTML = '<p class="empty">Todavía no cargaste nada. Agregá tu primer gasto arriba.</p>';
+      return;
+    }
+    lista.innerHTML = [...gastos].reverse().map(g => `
+      <li>
+        <div class="info"><span>${limpiar(g.desc)}</span><small>${limpiar(g.cat)}- ${g.fecha ? " - " + g.fecha : ""}</small></div>
+        <span class="amount">${pesos(g.monto)}</span>
+        <button class="del" data-id="${g.id}" aria-label="Borrar ${limpiar(g.desc)}">Borrar</button>
+      </li>`).join("");
+  }
+
+  // 6. ACCIONES: lo que pasa cuando el usuario toca algo
+  function agregar() {
+    const desc = document.getElementById("desc").value.trim();
+    const monto = parseFloat(document.getElementById("monto").value);
+    const cat = document.getElementById("cat").value;
+    const error = document.getElementById("error");
+
+    if (!desc || !(monto > 0)) {
+      error.textContent = "Completá la descripción y un monto mayor a 0.";
+      return;
+    }
+    error.textContent = "";
+    gastos.push({ id: Date.now(), desc, monto, cat, fecha: new Date().toLocaleDateString("es-AR") });
+    guardar();
+    dibujar();
+    document.getElementById("desc").value = "";
+    document.getElementById("monto").value = "";
+    document.getElementById("desc").focus();
+  }
+
+  document.getElementById("agregar").addEventListener("click", agregar);
+  document.getElementById("monto").addEventListener("keydown", e => { if (e.key === "Enter") agregar(); });
+  document.getElementById("lista").addEventListener("click", e => {
+    const id = e.target.dataset.id;
+    if (!id) return;
+    gastos = gastos.filter(g => String(g.id) !== id);
+    guardar();
+    dibujar();
+  });
+
+  // Al abrir la página: cargar lo guardado y dibujar
+  cargar();
+  dibujar();
+</script>
+</body>
+</html>
