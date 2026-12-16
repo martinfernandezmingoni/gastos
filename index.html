@@ -74,6 +74,12 @@
   button.edit { color: var(--accent); }
   .empty { color: var(--muted); margin: 0; }
   #filtro { margin-bottom: 8px; }
+
+  button.cancel {
+  width: 100%; font: inherit; background: none; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 10px; padding: 11px;
+  margin-top: 8px; cursor: pointer;
+}
 </style>
 </head>
 <body>
@@ -104,6 +110,7 @@
     </div>
     <p class="error" id="error" role="alert"></p>
     <button class="add" id="agregar">Agregar gasto</button>
+    <button class="cancel" id="cancelar" hidden>Cancelar</button>
   </div>
 
   <div class="panel" id="resumen" hidden>
@@ -137,12 +144,14 @@ const filtro = document.getElementById("filtro");
     document.getElementById("cat").value = g.cat;
     document.getElementById("agregar").textContent = "Guardar cambios";
     document.getElementById("desc").focus();
+    document.getElementById("cancelar").hidden = false;
   }
   function cancelarEdicion() {
   editandoId = null;
   document.getElementById("desc").value = "";
   document.getElementById("monto").value = "";
   document.getElementById("agregar").textContent = "Agregar gasto";
+  document.getElementById("cancelar").hidden = true;
 }
   function guardar() {
     try { localStorage.setItem("gastos", JSON.stringify(gastos)); } catch (e) {}
@@ -235,6 +244,7 @@ lista.innerHTML = [...visibles].reverse().map(g => `
     dibujar();
   });
   document.getElementById("filtro").addEventListener("change", dibujar);
+  document.getElementById("cancelar").addEventListener("click", cancelarEdicion);
 
   // Al abrir la página: cargar lo guardado y dibujar
   cargar();
