@@ -78,7 +78,7 @@
 <body>
 <main>
   <div class="total">
-    <small>Total gastado</small>
+    <small id="etiqueta">Total gastado</small>
     <strong id="total">$ 0</strong>
   </div>
 
@@ -144,8 +144,11 @@ const filtro = document.getElementById("filtro");
 
   // 5. DIBUJAR: toma los datos y arma lo que se ve en pantalla
   function dibujar() {
-    const total = gastos.reduce((suma, g) => suma + g.monto, 0);
+    const visibles = filtro.value ? gastos.filter(g => g.cat === filtro.value) : gastos;
+    const total = visibles.reduce((suma, g) => suma + g.monto, 0);
     document.getElementById("total").textContent = pesos(total);
+    document.getElementById("etiqueta").textContent = filtro.value ? "Total en " + filtro.value : "Total gastado";
+    
 
     // Totales por categoría
     const porCat = {};
@@ -157,13 +160,12 @@ const filtro = document.getElementById("filtro");
 
     // Lista de gastos, el más nuevo arriba
     const lista = document.getElementById("lista");
-    const visibles = filtro.value ? gastos.filter(g => g.cat === filtro.value) : gastos;
-      if (visibles.length === 0) {
-       lista.innerHTML = gastos.length === 0
+    if (visibles.length === 0) {
+      lista.innerHTML = gastos.length === 0
         ? '<p class="empty">Todavía no cargaste nada. Agregá tu primer gasto arriba.</p>'
         : '<p class="empty">No hay gastos en esta categoría.</p>';
-      return;
-      }
+    return;
+    }
 lista.innerHTML = [...visibles].reverse().map(g => `
       <li>
         <div class="info"><span>${limpiar(g.desc)}</span><small>${limpiar(g.cat)}- ${g.fecha ? " - " + g.fecha : ""}</small></div>
