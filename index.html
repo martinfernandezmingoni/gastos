@@ -72,6 +72,7 @@
     cursor: pointer; padding: 8px;
   }
   .empty { color: var(--muted); margin: 0; }
+  #filtro { margin-bottom: 8px; }
 </style>
 </head>
 <body>
@@ -111,6 +112,9 @@
 
   <div class="panel">
     <h2>Mis gastos</h2>
+    <select id="filtro" aria-label="Filtrar por categoría">
+  <option value="">Todas las categorías</option>
+</select>
     <ul id="lista"></ul>
   </div>
 </main>
@@ -118,7 +122,9 @@
 <script>
   // 4. DATOS: una lista (array) de objetos. Cada gasto es { id, desc, monto, cat }
   let gastos = [];
-
+    // Filtro: copia las opciones del formulario, así nunca hay que mantener dos listas
+const filtro = document.getElementById("filtro");
+[...document.getElementById("cat").options].forEach(o => filtro.add(new Option(o.text, o.value)));
   // Guardar y cargar del navegador. try/catch porque a veces el navegador no lo permite.
   function guardar() {
     try { localStorage.setItem("gastos", JSON.stringify(gastos)); } catch (e) {}
@@ -151,11 +157,14 @@
 
     // Lista de gastos, el más nuevo arriba
     const lista = document.getElementById("lista");
-    if (gastos.length === 0) {
-      lista.innerHTML = '<p class="empty">Todavía no cargaste nada. Agregá tu primer gasto arriba.</p>';
+    const visibles = filtro.value ? gastos.filter(g => g.cat === filtro.value) : gastos;
+      if (visibles.length === 0) {
+       lista.innerHTML = gastos.length === 0
+        ? '<p class="empty">Todavía no cargaste nada. Agregá tu primer gasto arriba.</p>'
+        : '<p class="empty">No hay gastos en esta categoría.</p>';
       return;
-    }
-    lista.innerHTML = [...gastos].reverse().map(g => `
+      }
+lista.innerHTML = [...visibles].reverse().map(g => `
       <li>
         <div class="info"><span>${limpiar(g.desc)}</span><small>${limpiar(g.cat)}- ${g.fecha ? " - " + g.fecha : ""}</small></div>
         <span class="amount">${pesos(g.monto)}</span>
@@ -192,6 +201,7 @@
     guardar();
     dibujar();
   });
+  document.getElementById("filtro").addEventListener("change", dibujar)
 
   // Al abrir la página: cargar lo guardado y dibujar
   cargar();
