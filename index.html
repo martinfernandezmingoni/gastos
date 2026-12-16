@@ -71,6 +71,7 @@
     background: none; border: 0; color: var(--danger); font: inherit; font-size: 0.9rem;
     cursor: pointer; padding: 8px;
   }
+  button.edit { color: var(--accent); }
   .empty { color: var(--muted); margin: 0; }
   #filtro { margin-bottom: 8px; }
 </style>
@@ -122,10 +123,27 @@
 <script>
   // 4. DATOS: una lista (array) de objetos. Cada gasto es { id, desc, monto, cat }
   let gastos = [];
+  let editandoId = null; // null = estamos agregando; con un id = estamos editando ese gasto
     // Filtro: copia las opciones del formulario, así nunca hay que mantener dos listas
 const filtro = document.getElementById("filtro");
 [...document.getElementById("cat").options].forEach(o => filtro.add(new Option(o.text, o.value)));
   // Guardar y cargar del navegador. try/catch porque a veces el navegador no lo permite.
+  function empezarEdicion(id) {
+    const g = gastos.find(g => String(g.id) === id);
+    if (!g) return;
+    editandoId = g.id;
+    document.getElementById("desc").value = g.desc;
+    document.getElementById("monto").value = g.monto;
+    document.getElementById("cat").value = g.cat;
+    document.getElementById("agregar").textContent = "Guardar cambios";
+    document.getElementById("desc").focus();
+  }
+  function cancelarEdicion() {
+  editandoId = null;
+  document.getElementById("desc").value = "";
+  document.getElementById("monto").value = "";
+  document.getElementById("agregar").textContent = "Agregar gasto";
+}
   function guardar() {
     try { localStorage.setItem("gastos", JSON.stringify(gastos)); } catch (e) {}
   }
@@ -170,6 +188,7 @@ lista.innerHTML = [...visibles].reverse().map(g => `
       <li>
         <div class="info"><span>${limpiar(g.desc)}</span><small>${limpiar(g.cat)}- ${g.fecha ? " - " + g.fecha : ""}</small></div>
         <span class="amount">${pesos(g.monto)}</span>
+        <button class="del edit" data-editar="${g.id}" aria-label="Editar ${limpiar(g.desc)}">Editar</button>
         <button class="del" data-id="${g.id}" aria-label="Borrar ${limpiar(g.desc)}">Borrar</button>
       </li>`).join("");
   }
@@ -186,7 +205,16 @@ lista.innerHTML = [...visibles].reverse().map(g => `
       return;
     }
     error.textContent = "";
-    gastos.push({ id: Date.now(), desc, monto, cat, fecha: new Date().toLocaleDateString("es-AR") });
+    if (editandoId) {
+  const g = gastos.find(g => g.id === editandoId);
+  g.desc = desc;
+  g.monto = monto;
+  g.cat = cat;
+  editandoId = null;
+  document.getElementById("agregar").textContent = "Agregar gasto";
+} else {
+  gastos.push({ id: Date.now(), desc, monto, cat, fecha: new Date().toLocaleDateString("es-AR") });
+}
     guardar();
     dibujar();
     document.getElementById("desc").value = "";
@@ -197,13 +225,16 @@ lista.innerHTML = [...visibles].reverse().map(g => `
   document.getElementById("agregar").addEventListener("click", agregar);
   document.getElementById("monto").addEventListener("keydown", e => { if (e.key === "Enter") agregar(); });
   document.getElementById("lista").addEventListener("click", e => {
-    const id = e.target.dataset.id;
+  const idEditar = e.target.dataset.editar;
+  if (idEditar) { empezarEdicion(idEditar); return; }
+  const id = e.target.dataset.id;
     if (!id) return;
+    if (String(editandoId) === id) cancelarEdicion();
     gastos = gastos.filter(g => String(g.id) !== id);
     guardar();
     dibujar();
   });
-  document.getElementById("filtro").addEventListener("change", dibujar)
+  document.getElementById("filtro").addEventListener("change", dibujar);
 
   // Al abrir la página: cargar lo guardado y dibujar
   cargar();
