@@ -80,6 +80,11 @@
   border: 1px solid var(--line); border-radius: 10px; padding: 11px;
   margin-top: 8px; cursor: pointer;
 }
+.barra { height: 12px; background: var(--line); border-radius: 999px; overflow: hidden; margin-top: 12px; }
+.relleno { height: 100%; width: 0; background: var(--accent); transition: width 0.3s; }
+.relleno.alerta { background: #d98a00; }
+.relleno.excedido { background: var(--danger); }
+.aviso { margin: 8px 0 0; font-size: 0.9rem; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -88,6 +93,12 @@
     <small id="etiqueta">Total gastado</small>
     <strong id="total">$ 0</strong>
   </div>
+  <div class="panel" id="presupuesto">
+  <label for="limite">Presupuesto mensual ($)</label>
+  <input id="limite" type="number" inputmode="decimal" min="0" placeholder="Ej: 200000">
+  <div class="barra" id="barra" hidden><div class="relleno" id="relleno"></div></div>
+  <p class="aviso" id="aviso"></p>
+</div>
 
   <!-- 3. FORMULARIO: el usuario carga un gasto -->
   <div class="panel">
@@ -136,6 +147,7 @@
   let gastos = [];
   let editandoId = null; // null = estamos agregando; con un id = estamos editando ese gasto
     // Filtro: copia las opciones del formulario, así nunca hay que mantener dos listas
+    let limite = 0;
 const filtro = document.getElementById("filtro");
 const filtroMes = document.getElementById("filtroMes");
 [...document.getElementById("cat").options].forEach(o => filtro.add(new Option(o.text, o.value)));
@@ -185,6 +197,8 @@ function llenarMeses() {
       const datos = JSON.parse(localStorage.getItem("gastos"));
       if (Array.isArray(datos)) gastos = datos;
     } catch (e) {}
+    try { limite = parseFloat(localStorage.getItem("limite")) || 0; } catch (e) {}
+      document.getElementById("limite").value = limite || "";
   }
 
   // Formatea números como pesos argentinos: 12500 -> $ 12.500
@@ -196,12 +210,42 @@ function llenarMeses() {
   // 5. DIBUJAR: toma los datos y arma lo que se ve en pantalla
   function dibujar() {
     llenarMeses();
+    dibujarPresupuesto()
     const delMes = filtroMes.value ? gastos.filter(g => mesDe(g) === filtroMes.value) : gastos;
     const visibles = filtro.value ? delMes.filter(g => g.cat === filtro.value) : delMes;
     const total = visibles.reduce((suma, g) => suma + g.monto, 0);
     document.getElementById("total").textContent = pesos(total);
     document.getElementById("etiqueta").textContent = filtro.value ? "Total en " + filtro.value : "Total gastado";
-    
+    function dibujarPresupuesto() {
+  const barra = document.getElementById("barra");
+  const relleno = document.getElementById("relleno");
+  const aviso = document.getElementById("aviso");
+
+  if (!(limite > 0)) {
+    barra.hidden = true;
+    aviso.textContent = "Definí un monto para ver cuánto te queda.";
+    return;
+  }
+
+  // Mes a comparar: el elegido en el filtro, o el actual si no hay ninguno
+  const hoy = new Date();
+  const mes = filtroMes.value || hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
+  const [y, n] = mes.split("-");
+  const nombre = new Date(y, n - 1, 1).toLocaleDateString("es-AR", { month: "long", year: "numeric" });
+
+  const gastado = gastos.filter(g => mesDe(g) === mes).reduce((suma, g) => suma + g.monto, 0);
+  const porcentaje = gastado / limite * 100;
+  const restante = limite - gastado;
+
+  barra.hidden = false;
+  relleno.style.width = Math.min(porcentaje, 100) + "%";
+  relleno.className = "relleno" + (porcentaje > 100 ? " excedido" : porcentaje >= 80 ? " alerta" : "");
+  aviso.textContent = restante >= 0
+    ? `En ${nombre} gastaste ${pesos(gastado)} de ${pesos(limite)}. Te quedan ${pesos(restante)}.`
+    : `En ${nombre} te pasaste por ${pesos(-restante)}.`;
+
+
+}
 
     // Totales por categoría
     const porCat = {};
@@ -272,6 +316,11 @@ lista.innerHTML = [...visibles].reverse().map(g => `
   document.getElementById("filtro").addEventListener("change", dibujar);
   filtroMes.addEventListener("change", dibujar);
   document.getElementById("cancelar").addEventListener("click", cancelarEdicion);
+  document.getElementById("limite").addEventListener("input", e => {
+  limite = parseFloat(e.target.value) || 0;
+  try { localStorage.setItem("limite", limite); } catch (err) {}
+  dibujarPresupuesto();
+});
 
   // Al abrir la página: cargar lo guardado y dibujar
   cargar();
