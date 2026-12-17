@@ -73,7 +73,7 @@
   }
   button.edit { color: var(--accent); }
   .empty { color: var(--muted); margin: 0; }
-  #filtro { margin-bottom: 8px; }
+  #filtro, #filtroMes { margin-bottom: 8px; }
 
   button.cancel {
   width: 100%; font: inherit; background: none; color: var(--muted);
@@ -106,6 +106,9 @@
           <option>Delivery</option><option>Nafta</option><option>Juntada</option>
           <option>Boludeces</option><option>Servicios</option><option>Otros</option>
         </select>
+        <select id="filtroMes" aria-label="Filtrar por mes">
+          <option value="">Todos los meses</option>
+        </select>
       </div>
     </div>
     <p class="error" id="error" role="alert"></p>
@@ -123,6 +126,9 @@
     <select id="filtro" aria-label="Filtrar por categoría">
   <option value="">Todas las categorías</option>
 </select>
+<select id="filtroMes" aria-label="Filtrar por mes">
+  <option value="">Todos los meses</option>
+</select>
     <ul id="lista"></ul>
   </div>
 </main>
@@ -133,6 +139,7 @@
   let editandoId = null; // null = estamos agregando; con un id = estamos editando ese gasto
     // Filtro: copia las opciones del formulario, así nunca hay que mantener dos listas
 const filtro = document.getElementById("filtro");
+const filtroMes = document.getElementById("filtroMes");
 [...document.getElementById("cat").options].forEach(o => filtro.add(new Option(o.text, o.value)));
   // Guardar y cargar del navegador. try/catch porque a veces el navegador no lo permite.
   function empezarEdicion(id) {
@@ -146,6 +153,25 @@ const filtro = document.getElementById("filtro");
     document.getElementById("desc").focus();
     document.getElementById("cancelar").hidden = false;
   }
+  // Saca el mes de la fecha guardada: "5/12/2026" -> "2026-12"
+function mesDe(g) {
+  if (!g.fecha) return "";
+  const [, m, y] = g.fecha.split("/");
+  return y + "-" + m.padStart(2, "0");
+}
+
+// Arma el desplegable con los meses que realmente tienen gastos
+function llenarMeses() {
+  const actual = filtroMes.value;
+  const meses = [...new Set(gastos.map(mesDe).filter(Boolean))].sort().reverse();
+  filtroMes.innerHTML = '<option value="">Todos los meses</option>';
+  meses.forEach(m => {
+    const [y, n] = m.split("-");
+    const nombre = new Date(y, n - 1, 1).toLocaleDateString("es-AR", { month: "long", year: "numeric" });
+    filtroMes.add(new Option(nombre, m));
+  });
+  filtroMes.value = meses.includes(actual) ? actual : "";
+}
   function cancelarEdicion() {
   editandoId = null;
   document.getElementById("desc").value = "";
@@ -171,7 +197,9 @@ const filtro = document.getElementById("filtro");
 
   // 5. DIBUJAR: toma los datos y arma lo que se ve en pantalla
   function dibujar() {
-    const visibles = filtro.value ? gastos.filter(g => g.cat === filtro.value) : gastos;
+    llenarMeses();
+    const delMes = filtroMes.value ? gastos.filter(g => mesDe(g) === filtroMes.value) : gastos;
+    const visibles = filtro.value ? delMes.filter(g => g.cat === filtro.value) : delMes;
     const total = visibles.reduce((suma, g) => suma + g.monto, 0);
     document.getElementById("total").textContent = pesos(total);
     document.getElementById("etiqueta").textContent = filtro.value ? "Total en " + filtro.value : "Total gastado";
@@ -179,8 +207,8 @@ const filtro = document.getElementById("filtro");
 
     // Totales por categoría
     const porCat = {};
-    gastos.forEach(g => { porCat[g.cat] = (porCat[g.cat] || 0) + g.monto; });
-    document.getElementById("resumen").hidden = gastos.length === 0;
+    delMes.forEach(g => { porCat[g.cat] = (porCat[g.cat] || 0) + g.monto; });
+    document.getElementById("resumen").hidden = delMes.length === 0;
     document.getElementById("cats").innerHTML = Object.entries(porCat)
       .sort((a, b) => b[1] - a[1])
       .map(([c, m]) => `<span class="chip">${limpiar(c)} <b>${pesos(m)}</b></span>`).join("");
@@ -244,6 +272,7 @@ lista.innerHTML = [...visibles].reverse().map(g => `
     dibujar();
   });
   document.getElementById("filtro").addEventListener("change", dibujar);
+  filtroMes.addEventListener("change", dibujar);
   document.getElementById("cancelar").addEventListener("click", cancelarEdicion);
 
   // Al abrir la página: cargar lo guardado y dibujar
