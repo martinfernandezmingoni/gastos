@@ -5,6 +5,10 @@
 <title>Mis gastos</title>
 <meta name="claude:search" content="Lista de gastos personal en pesos. Se cargan gastos con descripción, monto y categoría, se ve el total del mes y el desglose por categoría. Los datos se guardan en el navegador. Parecido a un tracker de gastos o planilla de presupuesto.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f5fbf">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
 <style>
   /* 1. COLORES: se definen una vez como variables y se usan en todo el CSS */
@@ -325,6 +329,9 @@ lista.innerHTML = [...visibles].reverse().map(g => `
   // Al abrir la página: cargar lo guardado y dibujar
   cargar();
   dibujar();
+  if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body>
 </html>
